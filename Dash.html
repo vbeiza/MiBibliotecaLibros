@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Dashboard de Sofía</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background-color: #fef4f8;
+    }
+    .sidebar {
+      height: 100vh;
+      background-color: #ffe0ec;
+      padding: 20px;
+      box-shadow: 2px 0 6px rgba(0,0,0,0.1);
+    }
+    .sidebar h3 {
+      color: #d63384;
+      text-align: center;
+    }
+    .sidebar button {
+      width: 100%;
+      margin-bottom: 15px;
+      background-color: #f8bbd0;
+      color: #fff;
+      border: none;
+      transition: background-color 0.2s;
+    }
+    .sidebar button:hover {
+      background-color: #f06292;
+    }
+    .dashboard-header {
+      padding: 30px 20px 10px;
+      color: #880e4f;
+    }
+    .summary-card {
+      background: #fff;
+      border-radius: 20px;
+      padding: 25px;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+      text-align: center;
+      border: 2px dashed #f8bbd0;
+    }
+    .summary-card h5 {
+      color: #d81b60;
+      font-weight: bold;
+    }
+    .summary-card p {
+      font-size: 2rem;
+      color: #6a1b9a;
+    }
+    table td {
+      vertical-align: middle;
+    }
+  </style>
+</head>
+<body>
+<div class="container-fluid">
+  <div class="row">
+    <div class="col-md-2 sidebar">
+      <h3>📚 Mi Biblioteca</h3>
+      <button class="btn">📘 Agregar Libro</button>
+      <button class="btn">❌ Eliminar Libro</button>
+      <button class="btn">📖 Ver Biblioteca</button>
+      <button class="btn">✅ Libros Terminados</button>
+      <button class="btn">🚪 Salir</button>
+    </div>
+
+    <div class="col-md-10">
+      <div class="dashboard-header">
+        <h2>🌸 Bienvenida, Sofía Catalina Vera Moya</h2>
+        <p class="text-muted">Tu espacio literario personal</p>
+      </div>
+
+      <div class="row g-4 px-3">
+        <div class="col-md-4">
+          <div class="summary-card">
+            <h5>📘 Libros leídos</h5>
+            <p id="librosLeidos">...</p>
+          </div>
+        </div>
+        <div class="col-md-4">
+          <div class="summary-card">
+            <h5>📖 Libros por leer</h5>
+            <p id="librosPendientes">...</p>
+          </div>
+        </div>
+        <div class="col-md-4">
+          <div class="summary-card">
+            <h5>📊 Tipos de Género</h5>
+            <canvas id="graficoGenero" width="200" height="200"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <div class="px-3 mt-5">
+        <h4 style="color:#d81b60;">📚 Todos los libros</h4>
+        <table class="table table-bordered table-hover table-sm" id="tablaLibros">
+          <thead class="table-light">
+            <tr>
+              <th>Título</th>
+              <th>Autor</th>
+              <th>Género</th>
+              <th>Edición</th>
+              <th>Formato</th>
+              <th>Estado</th>
+              <th>Inicio</th>
+              <th>Término</th>
+              <th>Páginas</th>
+              <th>Calificación</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const sheetID = '19QDuEVU_NdAMbc5hWtTCbIRM0BSN5j14d-XjkJ6dBe0';
+  const sheetName = 'Hoja 1';
+  const url = `https://docs.google.com/spreadsheets/d/${sheetID}/gviz/tq?tqx=out:json&sheet=${sheetName}`;
+
+  fetch(url)
+    .then(res => res.text())
+    .then(text => {
+      const json = JSON.parse(text.substr(47).slice(0, -2));
+      const rows = json.table.rows.slice(1);
+
+      const libros = rows.map(row => ({
+        titulo: row.c[0]?.v || '',
+        autor: row.c[1]?.v || '',
+        genero: row.c[2]?.v || '',
+        edicion: row.c[3]?.v || '',
+        formato: row.c[4]?.v || '',
+        estado: parseFloat(row.c[5]?.v || 0) >= 1,
+        inicio: row.c[6]?.v || '',
+        termino: row.c[7]?.v || '',
+        paginas: parseInt(row.c[8]?.v) || 0,
+        calificacion: parseFloat(row.c[9]?.v) || 0
+      }));
+
+      actualizarResumen(libros);
+      cargarTabla(libros);
+    });
+
+  function actualizarResumen(libros) {
+    const leidos = libros.filter(libro => libro.estado).length;
+    const noLeidos = libros.length - leidos;
+
+    document.getElementById('librosLeidos').textContent = leidos;
+    document.getElementById('librosPendientes').textContent = noLeidos;
+
+    const conteoGenero = {};
+    libros.forEach(libro => {
+      libro.genero.split(',').map(g => g.trim()).forEach(g => {
+        conteoGenero[g] = (conteoGenero[g] || 0) + 1;
+      });
+    });
+
+    const ctx = document.getElementById('graficoGenero').getContext('2d');
+    new Chart(ctx, {
+      type: 'doughnut',
+      data: {
+        labels: Object.keys(conteoGenero),
+        datasets: [{
+          data: Object.values(conteoGenero),
+          backgroundColor: ['#f06292','#ba68c8','#4db6ac','#fff176','#7986cb','#81c784','#ff8a65','#ffb74d']
+        }]
+      },
+      options: {
+        responsive: true,
+        plugins: { legend: { position: 'bottom' } }
+      }
+    });
+  }
+
+  function cargarTabla(libros) {
+    const tbody = document.querySelector("#tablaLibros tbody");
+    libros.forEach(libro => {
+      const tr = document.createElement("tr");
+      tr.innerHTML = `
+        <td>${libro.titulo}</td>
+        <td>${libro.autor}</td>
+        <td>${libro.genero}</td>
+        <td>${libro.edicion}</td>
+        <td>${libro.formato}</td>
+        <td>${libro.estado ? "✅ Leído" : "⏳ Pendiente"}</td>
+        <td>${libro.inicio}</td>
+        <td>${libro.termino}</td>
+        <td>${libro.paginas}</td>
+        <td>${libro.calificacion > 0 ? "⭐ " + libro.calificacion : "-"}</td>
+      `;
+      tbody.appendChild(tr);
+    });
+  }
+</script>
+</body>
+</html>
